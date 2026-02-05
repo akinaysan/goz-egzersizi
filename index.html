@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Göz Kasları Egzersizi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #1a1a1a;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: none;
+        }
+        canvas {
+            display: block;
+        }
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.85);
+            padding: 15px;
+            border-radius: 12px;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255,255,255,0.1);
+            max-width: 95%;
+            width: 750px;
+            z-index: 10;
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+        .row {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .section-label {
+            width: 100%;
+            text-align: center;
+            font-size: 0.8rem;
+            color: #9ca3af;
+            margin-bottom: 2px;
+            border-bottom: 1px solid #374151;
+            padding-bottom: 2px;
+        }
+        button {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 6px;
+            background-color: #3b82f6;
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.85rem;
+            white-space: nowrap;
+        }
+        button:hover {
+            background-color: #2563eb;
+            transform: translateY(-1px);
+        }
+        button.active {
+            background-color: #10b981;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
+        }
+        /* Timer/Program Button Style */
+        .btn-program {
+            background-color: #8b5cf6;
+            font-weight: bold;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .btn-program:hover { background-color: #7c3aed; }
+        
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.9rem;
+            color: #ccc;
+        }
+        input[type=range] {
+            flex: 1;
+            cursor: pointer;
+        }
+        .info-overlay {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+            width: 90%;
+            max-width: 800px;
+            z-index: 5;
+        }
+        /* Timer Display */
+        .timer-display {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 20px;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 1.5rem;
+            font-weight: bold;
+            font-family: monospace;
+            border: 1px solid rgba(255,255,255,0.2);
+            z-index: 5;
+        }
+        /* Program Status Display */
+        .program-status {
+            position: absolute;
+            top: 80px;
+            right: 20px;
+            background: rgba(139, 92, 246, 0.8);
+            padding: 8px 15px;
+            border-radius: 8px;
+            color: white;
+            font-size: 0.9rem;
+            z-index: 5;
+            display: none;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .ui-hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="timerDisplay" class="timer-display" style="display: none;">00:00</div>
+    <div id="programStatus" class="program-status">Program Aktif</div>
+
+    <div class="info-overlay" id="infoOverlay">
+        <h1 class="text-2xl font-bold text-white opacity-90 mb-2">Göz Egzersizi</h1>
+        <div class="bg-yellow-500/20 border border-yellow-500/50 rounded-lg p-3 backdrop-blur-sm">
+            <p class="text-yellow-400 font-semibold text-lg animate-pulse">
+                ⚠️ Başınızı SABİT tutun, sadece GÖZLERİNİZLE takip edin!
+            </p>
+            <p class="text-sm text-gray-300 mt-1">
+                Topun üzerindeki yazıyı okumaya çalışın.
+            </p>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div class="controls" id="controlsMenu">
+        
+        <div class="row">
+            <div class="section-label">Hareket Modu</div>
+            <button onclick="setMode('horizontal')" id="btn-horizontal" class="active">Yatay</button>
+            <button onclick="setMode('vertical')" id="btn-vertical">Dikey</button>
+            <button onclick="setMode('diagonal')" id="btn-diagonal">Çapraz</button>
+            <button onclick="setMode('corners')" id="btn-corners">Köşeler</button>
+            <button onclick="setMode('random')" id="btn-random">Rastgele</button>
+        </div>
+        
+        <div class="row">
+            <div class="section-label">Çalışma Bölgesi</div>
+            <button onclick="setRegion('full')" id="btn-region-full" class="active">Tam Ekran</button>
+            <button onclick="setRegion('left')" id="btn-region-left">Sol</button>
+            <button onclick="setRegion('center')" id="btn-region-center">Orta</button>
+            <button onclick="setRegion('right')" id="btn-region-right">Sağ</button>
+        </div>
+
+        <div class="row">
+            <div class="section-label">Yazı İçeriği</div>
+            <button onclick="setTextMode('esma')" id="btn-text-esma" class="active">Esma-ül Hüsna</button>
+            <button onclick="setTextMode('ahlak')" id="btn-text-ahlak">Güzel Ahlak</button>
+        </div>
+
+        <div class="row">
+            <div class="section-label">Otomatik Programlar & Zamanlayıcı</div>
+            <button onclick="startRegionalProgram()" class="btn-program">🚀 6 Dk Sıralı Tur</button>
+            <button onclick="startMixedProgram()" class="btn-program" style="background-color: #ec4899;">🔀 5 Dk Karma Tur</button>
+            <button onclick="startTimer(3)" class="btn-timer">3 Dk</button>
+            <button onclick="startTimer(5)" class="btn-timer">5 Dk</button>
+            <button onclick="stopTimerAndProgram()" style="background-color: #ef4444;">Durdur</button>
+        </div>
+
+        <div class="row">
+            <div class="section-label">Görünüm</div>
+            <button onclick="toggleDepth()" id="btn-depth">Büyüme/Küçülme: AÇIK</button>
+            <button onclick="changeColor()" id="btn-color">Renk Değiştir</button>
+            <button onclick="toggleFullScreen()" id="btn-fullscreen">Tam Ekran</button>
+        </div>
+
+        <div class="row" style="width: 100%;">
+            <div class="slider-container" style="width: 50%;">
+                <span>Hız:</span>
+                <input type="range" min="1" max="15" value="5" id="speedSlider">
+            </div>
+            <div class="slider-container" style="width: 50%;">
+                <span>Boyut:</span>
+                <input type="range" min="30" max="120" value="60" id="sizeSlider">
+            </div>
+        </div>
+        <div class="text-center text-xs text-gray-500 mt-1">
+            * Menü 3 saniye hareketsizlikten sonra otomatik gizlenir.
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // GÜNCELLENMİŞ ARDIŞIK ESMA LİSTESİ
+        const esmaulHusna = [
+            "Yâ Cemîlü", "Yâ Allâh", "Yâ Karîbü", "Yâ Allâh", "Yâ Mücîbü", "Yâ Allâh", "Yâ Habîbü", "Yâ Allâh",
+            "Yâ Raûfü", "Yâ Allâh", "Yâ Atûfü", "Yâ Allâh", "Yâ Ma’rûfü", "Yâ Allâh", "Yâ Latîfü", "Yâ Allâh",
+            "Yâ Azîmü", "Yâ Allâh", "Yâ Hannânü", "Yâ Allâh", "Yâ Mennânü", "Yâ Allâh", "Yâ Deyyânü", "Yâ Allâh",
+            "Yâ Subhânü", "Yâ Allâh", "Yâ Emânü", "Yâ Allâh", "Yâ Bürhânü", "Yâ Allâh", "Yâ Sultânü", "Yâ Allâh",
+            "Yâ Müste’ânü", "Yâ Allâh", "Yâ Muhsinü", "Yâ Allâh", "Yâ Müteâlü", "Yâ Allâh", "Yâ Rahmânü", "Yâ Allâh",
+            "Yâ Rahîmü", "Yâ Allâh", "Yâ Kerîmü", "Yâ Allâh", "Yâ Mecîdü", "Yâ Allâh", "Yâ Ferdü", "Yâ Allâh",
+            "Yâ Vitru", "Yâ Allâh", "Yâ Ehadü", "Yâ Allâh", "Yâ Samedü", "Yâ Allâh", "Yâ Mahmûdü", "Yâ Allâh",
+            "Yâ Sadıka’l-vâ’di", "Yâ Allâh", "Yâ Aliyyü", "Yâ Allâh", "Yâ Ganiyyü", "Yâ Allâh", "Yâ Şâfî", "Yâ Allâh",
+            "Yâ Kâfî", "Yâ Allâh", "Yâ Muâfî", "Yâ Allâh", "Yâ Bâkî", "Yâ Allâh", "Yâ Hâdî", "Yâ Allâh",
+            "Yâ Kâdiru", "Yâ Allâh", "Yâ Sâtiru", "Yâ Allâh", "Yâ Kahhâru", "Yâ Allâh", "Yâ Cebbâru", "Yâ Allâh",
+            "Yâ Gaffâru", "Yâ Allâh", "Yâ Fettâhu", "Yâ Allâh"
+        ];
+
+        const ahlakiKavramlar = [
+            "İman", "İhlas", "Takva", "Uhuvvet", "Teslimiyet", "Tevekkül", "Şükür", "Sabır", "Rıza", 
+            "Acziyet", "Fakr", "Marifet", "Muhabbet", "Şefkat", "Hikmet", "İtidal", "İstikamet", 
+            "Basiret", "Hürmet", "Tefekkür", "İnsaf", "Müsbetlik", "Fedakârlık", "Kanaat", "Sıdk", 
+            "Sadakat", "Vakar", "Metanet", "Sebat", "Ciddiyet", "Haya", "Edep", "Mahviyet", 
+            "Samimiyet", "Ubudiyet"
+        ];
+
+        // Durum Değişkenleri
+        let width, height;
+        let mode = 'horizontal'; 
+        let speedMultiplier = 5;
+        let baseRadius = 60; 
+        let isDepthActive = true;
+        let ballColor = '#4ade80';
+        let activeTextList = esmaulHusna; // Varsayılan liste
+        let currentTextIndex = 0; // SIRA TAKİBİ İÇİN YENİ DEĞİŞKEN
+        
+        // Bölge Değişkenleri
+        let activeRegion = 'full'; 
+        let regionBounds = { minX: 0, maxX: 0 };
+        
+        // Zamanlayıcı ve Program Değişkenleri
+        let timerInterval = null;
+        let remainingTime = 0;
+        let isProgramRunning = false;
+        let currentProgramType = null; 
+
+        const ball = {
+            x: 0, y: 0, vx: 0, vy: 0,
+            currentRadius: baseRadius,
+            targetX: 0, targetY: 0,
+            depthPhase: 0, cornerIndex: 0,
+            text: "Yâ Cemîlü", textTimer: 0 // Başlangıç metni
+        };
+
+        const colors = ['#4ade80', '#f87171', '#60a5fa', '#facc15', '#c084fc', '#ffffff'];
+
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            canvas.style.width = `${width}px`;
+            canvas.style.height = `${height}px`;
+            ctx.scale(dpr, dpr);
+            
+            updateRegionBounds();
+            resetBall();
+        }
+
+        window.addEventListener('resize', resize);
+
+        function updateRegionBounds() {
+            if (activeRegion === 'full') {
+                regionBounds.minX = 0;
+                regionBounds.maxX = width;
+            } else if (activeRegion === 'left') {
+                regionBounds.minX = 0;
+                regionBounds.maxX = width / 3;
+            } else if (activeRegion === 'center') {
+                regionBounds.minX = width / 3;
+                regionBounds.maxX = (width / 3) * 2;
+            } else if (activeRegion === 'right') {
+                regionBounds.minX = (width / 3) * 2;
+                regionBounds.maxX = width;
+            }
+        }
+
+        function setRegion(region) {
+            activeRegion = region;
+            updateRegionBounds();
+            
+            // UI Güncelleme
+            document.querySelectorAll('[id^="btn-region-"]').forEach(b => b.classList.remove('active'));
+            document.getElementById(`btn-region-${region}`).classList.add('active');
+            
+            if(region !== 'full') {
+                 ball.x = regionBounds.minX + (regionBounds.maxX - regionBounds.minX) / 2;
+            }
+            updateVelocityForMode();
+        }
+
+        function resetBall() {
+            // Başlangıçta topu ortaya koy
+            ball.x = width / 2;
+            ball.y = height / 2;
+            ball.targetX = ball.x;
+            ball.targetY = ball.y;
+            updateVelocityForMode();
+        }
+
+        function setTextMode(type) {
+            if (type === 'esma') {
+                activeTextList = esmaulHusna;
+                currentTextIndex = 0; // Esma moduna geçince başa sar
+                document.getElementById('btn-text-esma').classList.add('active');
+                document.getElementById('btn-text-ahlak').classList.remove('active');
+            } else {
+                activeTextList = ahlakiKavramlar;
+                document.getElementById('btn-text-ahlak').classList.add('active');
+                document.getElementById('btn-text-esma').classList.remove('active');
+            }
+            
+            // Anlık değişim
+            if(activeTextList === esmaulHusna) {
+                ball.text = activeTextList[currentTextIndex];
+            } else {
+                ball.text = activeTextList[Math.floor(Math.random() * activeTextList.length)];
+            }
+            ball.textTimer = 0;
+        }
+
+        function setMode(newMode) {
+            mode = newMode;
+            document.querySelectorAll('.controls .row:first-child button').forEach(b => b.classList.remove('active'));
+            const btnId = `btn-${newMode}`;
+            const btn = document.getElementById(btnId);
+            if(btn) btn.classList.add('active');
+            
+            updateVelocityForMode();
+        }
+
+        function updateVelocityForMode() {
+            const speed = speedMultiplier;
+            const r = ball.currentRadius || baseRadius;
+
+            if (mode === 'horizontal') {
+                ball.vx = speed;
+                ball.vy = 0;
+                ball.y = height / 2;
+            } else if (mode === 'vertical') {
+                ball.vx = 0;
+                ball.vy = speed;
+                
+                let targetX;
+                if (activeRegion === 'left') {
+                    targetX = r + 2; 
+                } else if (activeRegion === 'right') {
+                    targetX = width - r - 2;
+                } else if (activeRegion === 'center') {
+                    targetX = width / 2;
+                } else {
+                    targetX = width / 2;
+                }
+                ball.x = targetX;
+
+            } else if (mode === 'diagonal') {
+                ball.vx = speed;
+                ball.vy = speed;
+            } else if (mode === 'random') {
+                pickRandomTarget();
+            } else if (mode === 'corners') {
+                ball.cornerIndex = 0;
+                pickNextCorner();
+            }
+        }
+
+        function pickRandomTarget() {
+            const padding = baseRadius;
+            const regionW = regionBounds.maxX - regionBounds.minX;
+            
+            ball.targetX = regionBounds.minX + padding + Math.random() * (regionW - padding * 2);
+            ball.targetY = padding + Math.random() * (height - padding * 2);
+            
+            const dx = ball.targetX - ball.x;
+            const dy = ball.targetY - ball.y;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            
+            ball.vx = (dx / dist) * speedMultiplier;
+            ball.vy = (dy / dist) * speedMultiplier;
+        }
+
+        function pickNextCorner() {
+            const padding = baseRadius + 20;
+            const corners = [
+                {x: regionBounds.minX + padding, y: padding}, 
+                {x: regionBounds.maxX - padding, y: padding}, 
+                {x: regionBounds.maxX - padding, y: height - padding}, 
+                {x: regionBounds.minX + padding, y: height - padding} 
+            ];
+            
+            const target = corners[ball.cornerIndex];
+            ball.targetX = target.x;
+            ball.targetY = target.y;
+
+            const dx = ball.targetX - ball.x;
+            const dy = ball.targetY - ball.y;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+
+            const speed = speedMultiplier * 1.5;
+            ball.vx = (dx / dist) * speed;
+            ball.vy = (dy / dist) * speed;
+
+            ball.cornerIndex = (ball.cornerIndex + 1) % 4;
+        }
+
+        function update() {
+            // Hareket Mantığı
+            if (mode === 'horizontal') {
+                ball.x += ball.vx;
+                if (ball.x + ball.currentRadius > regionBounds.maxX) { ball.x = regionBounds.maxX - ball.currentRadius; ball.vx *= -1; }
+                else if (ball.x - ball.currentRadius < regionBounds.minX) { ball.x = regionBounds.minX + ball.currentRadius; ball.vx *= -1; }
+            } 
+            else if (mode === 'vertical') {
+                ball.y += ball.vy;
+                if (ball.y + ball.currentRadius > height) { ball.y = height - ball.currentRadius; ball.vy *= -1; }
+                else if (ball.y - ball.currentRadius < 0) { ball.y = ball.currentRadius; ball.vy *= -1; }
+                
+                let targetX = ball.x;
+                 if (activeRegion === 'left') targetX = ball.currentRadius + 2;
+                 else if (activeRegion === 'right') targetX = width - ball.currentRadius - 2;
+                 else if (activeRegion === 'center') targetX = width / 2;
+                 else targetX = width / 2;
+
+                 ball.x += (targetX - ball.x) * 0.2;
+            } 
+            else if (mode === 'diagonal') {
+                ball.x += ball.vx; ball.y += ball.vy;
+                if (ball.x + ball.currentRadius > regionBounds.maxX || ball.x - ball.currentRadius < regionBounds.minX) ball.vx *= -1;
+                if (ball.y + ball.currentRadius > height || ball.y - ball.currentRadius < 0) ball.vy *= -1;
+            }
+            else if (mode === 'random' || mode === 'corners') {
+                ball.x += ball.vx; ball.y += ball.vy;
+                const dx = ball.targetX - ball.x;
+                const dy = ball.targetY - ball.y;
+                if (Math.sqrt(dx*dx + dy*dy) < speedMultiplier * 2) {
+                    if (mode === 'random') pickRandomTarget();
+                    if (mode === 'corners') pickNextCorner();
+                }
+            }
+
+            // Derinlik Efekti
+            if (isDepthActive) {
+                ball.depthPhase += 0.02 * (speedMultiplier / 5);
+                const scale = 1 + Math.sin(ball.depthPhase) * 0.4; 
+                ball.currentRadius = baseRadius * scale;
+            } else {
+                ball.currentRadius = baseRadius;
+            }
+
+            // YAZI DEĞİŞTİRME MANTIĞI (GÜNCELLENDİ)
+            ball.textTimer++;
+            if (ball.textTimer > 120) {
+                if(activeTextList === esmaulHusna) {
+                    // SADECE Esma modunda sırayla git
+                    currentTextIndex = (currentTextIndex + 1) % activeTextList.length;
+                    ball.text = activeTextList[currentTextIndex];
+                } else {
+                    // Ahlak modunda rastgele devam et (eski mantık)
+                    ball.text = activeTextList[Math.floor(Math.random() * activeTextList.length)];
+                }
+                ball.textTimer = 0;
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, width, height); 
+            ctx.fillStyle = '#1a1a1a';
+            ctx.fillRect(0, 0, width, height);
+
+            // Bölge Çizgileri
+            if (activeRegion !== 'full') {
+                ctx.beginPath();
+                ctx.strokeStyle = '#333';
+                ctx.setLineDash([5, 15]);
+                ctx.moveTo(width/3, 0); ctx.lineTo(width/3, height);
+                ctx.moveTo(width*2/3, 0); ctx.lineTo(width*2/3, height);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // Top Çizimi
+            ctx.beginPath();
+            const r = Math.max(10, ball.currentRadius); 
+            ctx.arc(ball.x, ball.y, r, 0, Math.PI * 2);
+            
+            const gradient = ctx.createRadialGradient(ball.x, ball.y, r * 0.1, ball.x, ball.y, r);
+            gradient.addColorStop(0, '#ffffff'); 
+            gradient.addColorStop(0.5, ballColor); 
+            gradient.addColorStop(1, ballColor); 
+            ctx.fillStyle = gradient;
+            ctx.fill();
+            
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Metin
+            ctx.fillStyle = '#000';
+            let fontSize = r * 0.4; 
+            if (ball.text.length > 8) fontSize = r * 0.3; 
+            
+            ctx.font = `bold ${fontSize}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(ball.text, Math.round(ball.x), Math.round(ball.y));
+            ctx.closePath();
+        }
+
+        function loop() {
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        // --- Zamanlayıcı ve Program Fonksiyonları ---
+
+        function startTimer(minutes) {
+            stopTimerAndProgram();
+            remainingTime = minutes * 60;
+            updateTimerDisplay();
+            document.getElementById('timerDisplay').style.display = 'block';
+
+            timerInterval = setInterval(() => {
+                remainingTime--;
+                updateTimerDisplay();
+                if (remainingTime <= 0) {
+                    stopTimerAndProgram();
+                    ball.text = "BİTTİ";
+                    setTimeout(() => alert("Süre Doldu!"), 100);
+                }
+            }, 1000);
+        }
+
+        // --- PROGRAM MANTIKLARI ---
+
+        // 1. Sıralı Bölgesel Program (6 Dk)
+        function startRegionalProgram() {
+            stopTimerAndProgram();
+            isProgramRunning = true;
+            currentProgramType = 'regional';
+            
+            setMode('vertical'); 
+            remainingTime = 6 * 60; 
+            
+            document.getElementById('timerDisplay').style.display = 'block';
+            document.getElementById('programStatus').style.display = 'block';
+            
+            updateRegionalProgramState();
+            
+            timerInterval = setInterval(() => {
+                remainingTime--;
+                updateTimerDisplay();
+                updateRegionalProgramState();
+                
+                if (remainingTime <= 0) {
+                    finishProgram();
+                }
+            }, 1000);
+        }
+
+        function updateRegionalProgramState() {
+            const statusEl = document.getElementById('programStatus');
+            if (remainingTime > 240) {
+                if (activeRegion !== 'left') setRegion('left');
+                statusEl.innerText = "Aşama 1/3: SOL Taraf";
+                statusEl.style.backgroundColor = "#ef4444";
+            } else if (remainingTime > 120) {
+                if (activeRegion !== 'center') setRegion('center');
+                statusEl.innerText = "Aşama 2/3: ORTA Alan";
+                statusEl.style.backgroundColor = "#3b82f6";
+            } else {
+                if (activeRegion !== 'right') setRegion('right');
+                statusEl.innerText = "Aşama 3/3: SAĞ Taraf";
+                statusEl.style.backgroundColor = "#10b981";
+            }
+        }
+
+        // 2. Karma (Mixed) Program (5 Dk - Rastgele Geçişli)
+        function startMixedProgram() {
+            stopTimerAndProgram();
+            isProgramRunning = true;
+            currentProgramType = 'mixed';
+            
+            setMode('vertical'); 
+            remainingTime = 5 * 60; 
+            
+            document.getElementById('timerDisplay').style.display = 'block';
+            document.getElementById('programStatus').style.display = 'block';
+            
+            // İlk bölgeyi seç
+            changeRandomRegion();
+            
+            timerInterval = setInterval(() => {
+                remainingTime--;
+                updateTimerDisplay();
+                
+                // Her 10 saniyede bir bölge değiştir
+                if (remainingTime % 10 === 0 && remainingTime > 0) {
+                    changeRandomRegion();
+                }
+
+                if (remainingTime <= 0) {
+                    finishProgram();
+                }
+            }, 1000);
+        }
+
+        function changeRandomRegion() {
+            const regions = ['left', 'center', 'right'];
+            let newRegion;
+            do {
+                newRegion = regions[Math.floor(Math.random() * regions.length)];
+            } while (newRegion === activeRegion && regions.length > 1);
+            
+            setRegion(newRegion);
+            setMode('vertical');
+            
+            const statusEl = document.getElementById('programStatus');
+            const regionNames = { 'left': 'SOL', 'center': 'ORTA', 'right': 'SAĞ' };
+            
+            statusEl.innerText = `Karma Mod: ${regionNames[newRegion]} Bölgesi`;
+            statusEl.style.backgroundColor = "#ec4899"; 
+        }
+
+        function finishProgram() {
+            stopTimerAndProgram();
+            setRegion('full');
+            setMode('random');
+            ball.text = "PROGRAM BİTTİ";
+            setTimeout(() => alert("Egzersiz Programı Başarıyla Tamamlandı!"), 100);
+        }
+
+        function stopTimerAndProgram() {
+            if (timerInterval) clearInterval(timerInterval);
+            isProgramRunning = false;
+            currentProgramType = null;
+            document.getElementById('timerDisplay').style.display = 'none';
+            document.getElementById('programStatus').style.display = 'none';
+            timerInterval = null;
+        }
+
+        function updateTimerDisplay() {
+            const m = Math.floor(remainingTime / 60);
+            const s = remainingTime % 60;
+            document.getElementById('timerDisplay').innerText = 
+                `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+        }
+
+        // --- Kontrol Fonksiyonları ---
+
+        document.getElementById('speedSlider').addEventListener('input', (e) => {
+            speedMultiplier = parseInt(e.target.value);
+            if (mode !== 'random' && mode !== 'corners') {
+                 if(ball.vx !== 0) ball.vx = Math.sign(ball.vx) * speedMultiplier;
+                 if(ball.vy !== 0) ball.vy = Math.sign(ball.vy) * speedMultiplier;
+            }
+        });
+
+        document.getElementById('sizeSlider').addEventListener('input', (e) => {
+            baseRadius = parseInt(e.target.value);
+        });
+
+        function toggleDepth() {
+            isDepthActive = !isDepthActive;
+            const btn = document.getElementById('btn-depth');
+            if (isDepthActive) {
+                btn.innerText = "Büyüme/Küçülme: AÇIK";
+                btn.style.backgroundColor = "#3b82f6";
+            } else {
+                btn.innerText = "Büyüme/Küçülme: KAPALI";
+                btn.style.backgroundColor = "#4b5563"; 
+            }
+        }
+
+        function changeColor() {
+            const currentIndex = colors.indexOf(ballColor);
+            const nextIndex = (currentIndex + 1) % colors.length;
+            ballColor = colors[nextIndex];
+            document.getElementById('btn-color').style.borderBottom = `3px solid ${ballColor}`;
+        }
+
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    alert(`Hata: ${err.message}`);
+                });
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+            }
+        }
+
+        document.addEventListener('fullscreenchange', () => {
+            const btn = document.getElementById('btn-fullscreen');
+            if (document.fullscreenElement) {
+                btn.innerText = "Çıkış";
+                btn.style.backgroundColor = "#ef4444";
+            } else {
+                btn.innerText = "Tam Ekran";
+                btn.style.backgroundColor = "#3b82f6";
+            }
+        });
+
+        // --- Otomatik Gizleme ---
+        let inactivityTimer;
+        const controlsMenu = document.getElementById('controlsMenu');
+        const infoOverlay = document.getElementById('infoOverlay');
+
+        function showUI() {
+            controlsMenu.classList.remove('ui-hidden');
+            infoOverlay.classList.remove('ui-hidden');
+            controlsMenu.style.pointerEvents = 'auto'; 
+            document.body.style.cursor = 'default';
+            
+            clearTimeout(inactivityTimer);
+            inactivityTimer = setTimeout(hideUI, 3000);
+        }
+
+        function hideUI() {
+            controlsMenu.classList.add('ui-hidden');
+            infoOverlay.classList.add('ui-hidden');
+            controlsMenu.style.pointerEvents = 'none'; 
+            document.body.style.cursor = 'none'; 
+        }
+
+        document.addEventListener('mousemove', showUI);
+        document.addEventListener('touchstart', showUI);
+        document.addEventListener('click', showUI);
+        
+        showUI();
+        resize();
+        loop();
+
+    </script>
+</body>
+</html>
